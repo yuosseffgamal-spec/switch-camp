@@ -1,12 +1,28 @@
 const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+
+// تقديم ملفات مجلد public
+app.use(express.static(path.join(__dirname, 'public')));
+
+// مسارات مباشرة لفتح صفحات HTML
+app.get('/scout.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'scout.html'));
+});
+
+app.get('/leader.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'leader.html'));
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'scout.html'));
+});
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
