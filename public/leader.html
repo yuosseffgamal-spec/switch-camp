@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>معسكر Switch - لوحة القائد</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f8fafc; margin: 0; padding: 15px; color: #0f172a; }
+        .header { text-align: center; background: #0f172a; color: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+        .verse { font-size: 13px; font-style: italic; color: #94a3b8; margin-top: 5px; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; overflow-x: auto; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: #e2e8f0; color: #334155; font-weight: bold; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+        .tab-btn.active { background: #0f172a; color: white; }
+        .tab-content { display: none; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .tab-content.active { display: block; }
+        input, button, select, textarea { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+        button.btn { background: #0f172a; color: white; font-weight: bold; border: none; cursor: pointer; }
+        .card { background: #f1f5f9; border-right: 4px solid #0f172a; padding: 10px; margin: 8px 0; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>🎖️ لوحة التحكم القيادية</h2>
+        <div class="verse">«لِيَكُنْ فِيكُمْ هذَا الْفِكْرُ الَّذِي فِي الْمَسِيحِ يَسُوعَ أَيْضًا» — (فيلبي 2: 5)</div>
+    </div>
+
+    <div id="loginSection">
+        <h3>تسجيل دخول القائد</h3>
+        <input type="text" id="phoneInput" placeholder="رقم هاتف القائد (مثال: 01000000001)">
+        <button class="btn" onclick="login()">دخول</button>
+    </div>
+
+    <div id="appSection" style="display:none;">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('addScheduleTab', this)">📅 تعديل الجدول</button>
+            <button class="tab-btn" onclick="switchTab('pointsControlTab', this); loadPointsControl();">🎯 تعديل النقاط</button>
+            <button class="tab-btn" onclick="switchTab('addTaskTab', this)">➕ إضافة مهمة</button>
+            <button class="tab-btn" onclick="switchTab('allGroupsTab', this); loadAllGroups();">🚩 سجل الأفراد</button>
+        </div>
+
+        <!-- تاب إضافة جدول -->
+        <div id="addScheduleTab" class="tab-content active">
+            <h3>إضافة فقرة جديدة للجدول</h3>
+            <select id="daySelect">
+                <option value="اليوم الأول">اليوم الأول</option>
+                <option value="اليوم الثاني">اليوم الثاني</option>
+                <option value="اليوم الثالث">اليوم الثالث</option>
+            </select>
+            <input type="text" id="eventTime" placeholder="الوقت (مثال: 10:00 - 11:00)">
+            <input type="text" id="eventDesc" placeholder="تفاصيل الفعالية">
+            <button class="btn" onclick="addSchedule()">حفظ بالجدول</button>
+        </div>
+
+        <!-- تاب التحكم بالنقاط -->
+        <div id="pointsControlTab" class="tab-content">
+            <h3>إضافة/خصم نقاط يدوي</h3>
+            <select id="targetType">
+                <option value="user">كشاف محدد</option>
+                <option value="group">طليعة بالكامل</option>
+            </select>
+            <input type="number" id="targetId" placeholder="رقم الـ ID الخاص بالفرد أو الطليعة">
+            <input type="number" id="pointsChange" placeholder="النقاط (مثال: 10 للزيادة أو -5 للخصم)">
+            <button class="btn" onclick="updatePoints()">تحديث النقاط</button>
+        </div>
+
+        <!-- تاب إضافة مهمة -->
+        <div id="addTaskTab" class="tab-content">
+            <h3>إدراج مهمة جديدة</h3>
+            <input type="text" id="taskTitle" placeholder="عنوان المهمة">
+            <textarea id="taskDesc" placeholder="وصف وتفاصيل المهمة"></textarea>
+            <button class="btn" onclick="addTask()">نشر المهمة</button>
+        </div>
+
+        <!-- تاب سجل الأفراد -->
+        <div id="allGroupsTab" class="tab-content">
+            <h3>أعضاء المعسكر والطلائع</h3>
+            <div id="allGroupsList"></div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        async function login() {
+            const phone = document.getElementById('phoneInput').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone_number: phone })
+            });
+            const data = await res.json();
+            if (data.success && data.user.role === 'leader') {
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('appSection').style.display = 'block';
+            } else {
+                alert('عذراً، هذا الحساب ليس له صلاحيات قائد!');
+            }
+        }
+
+        async function addSchedule() {
+            const day_name = document.getElementById('daySelect').value;
+            const event_time = document.getElementById('eventTime').value;
+            const event_description = document.getElementById('eventDesc').value;
+            const res = await fetch('/api/schedule/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ day_name, event_time, event_description })
+            });
+            const data = await res.json();
+            alert(data.message);
+        }
+
+        async function updatePoints() {
+            const target_type = document.getElementById('targetType').value;
+            const target_id = document.getElementById('targetId').value;
+            const points_change = document.getElementById('pointsChange').value;
+            const res = await fetch('/api/leader/update-points', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_type, target_id, points_change })
+            });
+            const data = await res.json();
+            alert(data.message);
+        }
+
+        async function addTask() {
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDesc').value;
+            const res = await fetch('/api/tasks/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, description })
+            });
+            const data = await res.json();
+            alert(data.message);
+        }
+
+        async function loadAllGroups() {
+            const res = await fetch('/api/leader/all-groups');
+            const data = await res.json();
+            const container = document.getElementById('allGroupsList');
+            container.innerHTML = '';
+            data.forEach(item => {
+                container.innerHTML += `
+                    <div class="card">
+                        [ID: ${item.id}] <strong>${item.full_name}</strong> - ${item.group_name} (${item.rank_title})
+                        <br><small>الهاتف: ${item.phone_number} | نقاطه: ${item.points}</small>
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
